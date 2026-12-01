@@ -1,9 +1,11 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { isValidUserName, normalizeUserName } from '../utils/userName';
+import { isValidEmailAddress } from '../utils/email';
 
 export interface IUser extends Document {
   name: string;
   email: string;
+  pendingEmail?: string;
   password?: string;
   role: 'admin' | 'developer' | 'tester';
   status: 'pending' | 'active';
@@ -24,7 +26,14 @@ const UserSchema: Schema = new Schema({
     set: normalizeUserName,
     validate: { validator: isValidUserName, message: 'Name must contain letters only' },
   },
-  email: { type: String, required: true, unique: true, maxlength: 254 },
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+    maxlength: 254,
+    validate: { validator: isValidEmailAddress, message: 'Enter a valid email address' },
+  },
+  pendingEmail: { type: String, maxlength: 254 },
   password: { type: String },
   role: { type: String, enum: ['admin', 'developer', 'tester'], default: 'developer' },
   status: { type: String, enum: ['pending', 'active'], default: 'active' },

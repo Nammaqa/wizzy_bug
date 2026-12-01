@@ -61,6 +61,36 @@ import { updateCurrentUser } from "../services/userService";
 function Profile({ user, setUser, bugs = [], refreshTickets }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const isValidEmailAddress = (value) => {
+    const email = value.trim().toLowerCase();
+    const atIndex = email.indexOf("@");
+    if (
+      atIndex <= 0 ||
+      atIndex !== email.lastIndexOf("@") ||
+      email.length > 254
+    ) {
+      return false;
+    }
+
+    const localPart = email.slice(0, atIndex);
+    const domain = email.slice(atIndex + 1);
+    const domainLabels = domain.split(".");
+    return (
+      localPart.length <= 64 &&
+      !localPart.includes("..") &&
+      /^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?$/.test(localPart) &&
+      domain.length <= 253 &&
+      domainLabels.length >= 2 &&
+      domainLabels.every(
+        (label) =>
+          label.length >= 1 &&
+          label.length <= 63 &&
+          /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label),
+      )
+    );
+  };
 
   const bugsReported = bugs.filter(
     (b) =>
@@ -85,12 +115,22 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
 
     const firstName = e.target.firstName.value;
     const lastName = e.target.lastName.value;
-    const email = e.target.email.value;
+    const emailInput = e.target.email;
+    const email = emailInput.value.trim().toLowerCase();
     const namePattern = /^[A-Za-z]+$/;
+    setNotice("");
 
     if (!namePattern.test(firstName) || !namePattern.test(lastName)) {
       e.target.firstName.reportValidity();
       e.target.lastName.reportValidity();
+      setSaving(false);
+      return;
+    }
+
+    emailInput.setCustomValidity(
+      isValidEmailAddress(email) ? "" : "Enter a valid email address",
+    );
+    if (!emailInput.reportValidity()) {
       setSaving(false);
       return;
     }
@@ -101,6 +141,9 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
       const updatedUser = await updateCurrentUser({ name: updatedName, email });
       setUser?.(updatedUser);
       await refreshTickets?.();
+      if (updatedUser.emailVerificationPending) {
+        setNotice(`A verification link was sent to ${email}. Your email address will update after verification.`);
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (error) {
@@ -185,6 +228,7 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
               defaultValue={user?.email || ""}
               required
               maxLength={254}
+              onInput={(e) => e.currentTarget.setCustomValidity("")}
             />
           </label>
           <label>
@@ -203,6 +247,7 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
               {saving ? "Saving..." : saved ? "Saved" : "Save Changes"}
             </button>
           </div>
+          {notice && <p role="status">{notice}</p>}
         </form>
       </div>
     </>

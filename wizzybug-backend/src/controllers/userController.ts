@@ -6,6 +6,8 @@ import Project from "../models/Project";
 import Ticket from "../models/Ticket";
 import { isValidUserName, normalizeUserName } from "../utils/userName";
 import { isValidEmailAddress } from "../utils/email";
+import { v4 as uuidv4 } from "uuid";
+import { sendVerificationEmailViaMail } from "../utils/mailer";
 
 const normalizeEmail = (value: unknown): string =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -37,14 +39,51 @@ export const updateCurrentUser = async (
       return;
     }
 
+    const emailChanged = email !== req.user.email;
+    let verificationToken: string | undefined;
+    const previousPendingEmail = req.user.pendingEmail;
+    const previousVerificationToken = req.user.emailVerificationToken;
+    const previousVerificationExpiry = req.user.emailVerificationExpiresAt;
+    if (emailChanged) {
+      verificationToken = uuidv4();
+      req.user.pendingEmail = email;
+      req.user.emailVerificationToken = verificationToken;
+      req.user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    }
+
     req.user.name = name;
-    req.user.email = email;
     await req.user.save();
+
+    if (emailChanged && verificationToken) {
+      const frontendUrl =
+        process.env.FRONTEND_URL ||
+        process.env.CLIENT_URL ||
+        process.env.VITE_APP_URL ||
+        "http://localhost:5173";
+      const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(verificationToken)}`;
+      try {
+        await sendVerificationEmailViaMail({
+          email,
+          name: req.user.name,
+          verificationLink,
+        });
+      } catch (mailError) {
+        req.user.pendingEmail = previousPendingEmail;
+        req.user.emailVerificationToken = previousVerificationToken;
+        req.user.emailVerificationExpiresAt = previousVerificationExpiry;
+        await req.user.save();
+        console.error("[updateCurrentUser] Verification email could not be sent:", mailError);
+        res.status(502).json({ message: "Verification email could not be sent. Please try again." });
+        return;
+      }
+    }
+
     res.json({
       _id: req.user._id,
       name: req.user.name,
       email: req.user.email,
       role: req.user.role,
+      emailVerificationPending: emailChanged,
     });
   } catch (error) {
     console.error("[updateCurrentUser]", error);
