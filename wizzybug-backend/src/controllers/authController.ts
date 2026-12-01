@@ -223,9 +223,23 @@ export const verifyEmail = async (
     const user = await User.findOne({
       emailVerificationToken: token,
       emailVerificationExpiresAt: { $gt: new Date() },
-      emailVerified: false,
     });
     if (!user) {
+      res
+        .status(400)
+        .json({ message: "This verification link is invalid or has expired." });
+      return;
+    }
+
+    if (user.pendingEmail) {
+      const existingUser = await User.findOne({ email: user.pendingEmail });
+      if (existingUser && String(existingUser._id) !== String(user._id)) {
+        res.status(409).json({ message: "An account with this email address already exists" });
+        return;
+      }
+      user.email = user.pendingEmail;
+      user.pendingEmail = undefined;
+    } else if (user.emailVerified !== false) {
       res
         .status(400)
         .json({ message: "This verification link is invalid or has expired." });
