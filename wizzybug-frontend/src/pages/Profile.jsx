@@ -78,6 +78,7 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
     const domain = email.slice(atIndex + 1);
     const domainLabels = domain.split(".");
     return (
+      ["gmail.com", "wizzybox.com", "wizzybox.in"].includes(domain) &&
       localPart.length <= 64 &&
       !localPart.includes("..") &&
       /^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?$/.test(localPart) &&
@@ -128,7 +129,9 @@ function Profile({ user, setUser, bugs = [], refreshTickets }) {
     }
 
     emailInput.setCustomValidity(
-      isValidEmailAddress(email) ? "" : "Enter a valid email address",
+      isValidEmailAddress(email)
+        ? ""
+        : "Enter a valid @gmail.com address or your company email address.",
     );
     if (!emailInput.reportValidity()) {
       setSaving(false);
