@@ -26,3 +26,13 @@ export const isValidEmailAddress = (email: string): boolean => {
     )
   );
 };
+
+const PROFILE_EMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "wizzybox.com",
+  "wizzybox.in",
+]);
+
+export const isValidProfileEmailAddress = (email: string): boolean =>
+  isValidEmailAddress(email) &&
+  PROFILE_EMAIL_DOMAINS.has(email.slice(email.lastIndexOf("@") + 1).toLowerCase());
