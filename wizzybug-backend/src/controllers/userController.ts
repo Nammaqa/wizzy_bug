@@ -5,7 +5,7 @@ import User from "../models/User";
 import Project from "../models/Project";
 import Ticket from "../models/Ticket";
 import { isValidUserName, normalizeUserName } from "../utils/userName";
-import { isValidEmailAddress } from "../utils/email";
+import { isValidProfileEmailAddress } from "../utils/email";
 import { v4 as uuidv4 } from "uuid";
 import { sendVerificationEmailViaMail } from "../utils/mailer";
 
@@ -24,8 +24,10 @@ export const updateCurrentUser = async (
       res.status(400).json({ message: "Name must be 2 to 40 characters and contain letters only" });
       return;
     }
-    if (!isValidEmailAddress(email)) {
-      res.status(400).json({ message: "Enter a valid email address" });
+    if (!isValidProfileEmailAddress(email)) {
+      res.status(400).json({
+        message: "Enter a valid @gmail.com address or your company email address.",
+      });
       return;
     }
     if (!req.user) {
